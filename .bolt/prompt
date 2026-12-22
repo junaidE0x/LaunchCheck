@@ -1,0 +1,14 @@
+# LaunchCheck project brief
+
+Build and keep LaunchCheck as a pre-launch checker for AI-generated code.
+
+- Stack: plain HTML, CSS, and JavaScript with Vite. Netlify Functions are allowed for server work.
+- Keep the existing design and voice ("pre-launch inspection desk", light theme, Bricolage Grotesque / IBM Plex Sans / IBM Plex Mono).
+- Detection and masking share the secret pattern `/(\b[\w-]*(?:api[_-]?key|secret|password|passwd|token|private[_-]?key)\b["']?\s*[:=]\s*(["'`]))((?:(?!\2).){4,})\2/i`. Mask with `$1••••••••••$2`. Also mask common key formats and Bearer tokens. Never show, copy, or send a raw secret.
+- Do not flag localhost/127.0.0.1 links, XML/SVG namespace URLs, empty or fixed-text innerHTML, or eval only in comments.
+- Scan code in the browser with `scanner.js`. Use Acorn for user input flowing into innerHTML; fall back to pattern rules if parsing fails. Support many files. Animate scans in batches.
+- Support public GitHub repo URLs through `netlify/functions/github.js` with file limits, skipped file reporting, and clear errors. Group findings by file.
+- Check exact `package-lock.json` versions against OSV through `netlify/functions/osv.js`. Show package, issue, and fixed version. Say when the check was skipped.
+- Add "Explain with AI" per finding through `netlify/functions/explain.js` (Gemini). Read `AI_API_KEY` and `AI_MODEL` from environment variables only. Send a short masked snippet as untrusted data. Show the answer as plain text. Limit size and rate. Keep the built-in explanation on failure. Show before and after scores on rescan.
+- Be honest: say exactly what is sent and when, never say code is secure, show skipped files and failed checks, and keep the rules list and counts accurate.
+- Keep keyboard use, mobile layout, and reduced motion working. Add tests for rules, scanner, dependencies, and AI input handling.

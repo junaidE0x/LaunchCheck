@@ -1,5 +1,7 @@
 import './style.css'
 import { RULES, SAMPLE_CODE, getRule, maskSecrets } from './rules.js'
+import { scanText, scanFiles, scoreFindings } from './scanner.js'
+import { parseLockfile } from './lib/dependencies.js'
 
 const app = document.querySelector('#app')
 
@@ -13,7 +15,7 @@ app.innerHTML = `
       <a href="#how-it-works">How it works</a>
       <a href="#what-we-check">What we check</a>
     </nav>
-    <div class="header-meta"><span class="online-dot"></span> Browser-only scan</div>
+    <div class="header-meta"><span class="online-dot"></span> Scan runs in your browser</div>
   </header>
 
   <main id="top">
@@ -24,11 +26,11 @@ app.innerHTML = `
         <p class="hero-intro">A quick second pair of eyes for code built with AI. Find the common security mistakes that are easy to miss before they meet real users.</p>
         <div class="hero-proof">
           <span class="proof-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M10 2.5 16.5 5v4.3c0 3.8-2.6 6.8-6.5 8.2-3.9-1.4-6.5-4.4-6.5-8.2V5L10 2.5Z" stroke="currentColor" stroke-width="1.5"/><path d="m7.1 10 1.9 1.9 3.9-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-          <span><strong>Private by design.</strong> Nothing leaves this browser.</span>
+          <span><strong>Code scans stay on your device.</strong> Your code is not uploaded. Only a GitHub URL, dependency versions, or a masked snippet go to our server, and only when you ask for that check.</span>
         </div>
       </div>
       <div class="hero-side-note" aria-label="Scan summary">
-        <span class="note-number">05</span>
+        <span class="note-number">06</span>
         <span class="note-rule"></span>
         <span>common<br />checks</span>
       </div>
@@ -37,7 +39,7 @@ app.innerHTML = `
     <section class="workspace wrap" aria-label="LaunchCheck scanner">
       <div class="workspace-topline">
         <div class="section-kicker"><span class="kicker-dot"></span> Inspection workspace</div>
-        <div class="workspace-status" id="privacy-status"><span class="lock-icon" aria-hidden="true">▣</span> local processing only</div>
+        <div class="workspace-status" id="privacy-status"><span class="lock-icon" aria-hidden="true">▣</span> code scan stays in this browser</div>
       </div>
       <div class="workspace-grid">
         <section class="panel editor-panel" aria-labelledby="editor-title">
@@ -55,6 +57,13 @@ app.innerHTML = `
               <input id="file-input" type="file" accept=".js,.jsx,.ts,.tsx,.html,.css,.json,.txt" />
             </label>
             <button class="text-button" id="sample-button" type="button">Try sample code <span aria-hidden="true">↗</span></button>
+          </div>
+          <div class="repo-row">
+            <label class="repo-label" for="repo-url">Scan a public GitHub repo</label>
+            <div class="repo-input-row">
+              <input id="repo-url" class="repo-input" type="url" inputmode="url" spellcheck="false" autocomplete="off" placeholder="https://github.com/owner/repo" aria-label="Public GitHub repository URL" />
+              <button class="secondary-button repo-button" id="repo-button" type="button">Fetch repo</button>
+            </div>
           </div>
           <div class="editor-shell" id="editor-shell">
             <div class="scan-beam" aria-hidden="true"></div>
@@ -84,17 +93,19 @@ app.innerHTML = `
           </div>
           <div class="report-summary" id="report-summary" hidden></div>
           <div class="issue-list" id="issue-list"></div>
+          <div class="scan-details" id="scan-details" hidden></div>
+          <div class="dependency-report" id="dependency-report" hidden></div>
           <div class="report-footer" id="report-footer" hidden><span class="footer-check" aria-hidden="true">✓</span><span>Each finding includes a plain-language next step.</span></div>
         </section>
       </div>
-      <p class="scan-disclaimer"><span aria-hidden="true">i</span> LaunchCheck looks for common patterns, not every possible vulnerability. Always review important code with a security professional.</p>
+      <p class="scan-disclaimer"><span aria-hidden="true">i</span> LaunchCheck looks for common patterns and known package issues, not every possible vulnerability. A clear report does not mean your code is secure. Always review important code with a security professional.</p>
     </section>
 
     <section class="how-section wrap" id="how-it-works" aria-labelledby="how-title">
       <div class="section-intro"><p class="eyebrow"><span class="eyebrow-line"></span> A calmer way to check</p><h2 id="how-title">From first draft<br /><em>to ready enough.</em></h2></div>
       <div class="steps-grid">
-        <article class="step-card"><span class="step-number">01</span><div class="step-icon icon-paste" aria-hidden="true"><span></span><span></span><span></span></div><h3>Paste</h3><p>Bring the code your AI tool helped you create. No account or upload required.</p></article>
-        <article class="step-card"><span class="step-number">02</span><div class="step-icon icon-scan" aria-hidden="true"><span></span><span></span><span></span></div><h3>Scan</h3><p>Watch the inspection beam trace each line for five common risk patterns.</p></article>
+        <article class="step-card"><span class="step-number">01</span><div class="step-icon icon-paste" aria-hidden="true"><span></span><span></span><span></span></div><h3>Paste</h3><p>Paste code, drop a file, or enter a public GitHub repo URL. No account is needed.</p></article>
+        <article class="step-card"><span class="step-number">02</span><div class="step-icon icon-scan" aria-hidden="true"><span></span><span></span><span></span></div><h3>Scan</h3><p>Watch the beam trace the code for common risk patterns. With a lock file, exact package versions are also checked against OSV.</p></article>
         <article class="step-card"><span class="step-number">03</span><div class="step-icon icon-fix" aria-hidden="true"><span></span><span></span><span></span></div><h3>Fix</h3><p>Jump straight to each finding and copy a plain-language prompt for your AI tool.</p></article>
       </div>
     </section>
@@ -128,12 +139,52 @@ const scoreBadge = document.querySelector('#score-badge')
 const statusTitle = document.querySelector('#status-title')
 const statusDescription = document.querySelector('#status-description')
 const rulesList = document.querySelector('#rules-list')
+const repoUrlInput = document.querySelector('#repo-url')
+const repoButton = document.querySelector('#repo-button')
+const dependencyReport = document.querySelector('#dependency-report')
+const scanDetails = document.querySelector('#scan-details')
 
 let findings = []
 let revealedFindingIds = new Set()
-let scanTimer = null
+let scanFrame = null
 let finishTimer = null
 let focusedLine = null
+let currentFiles = null
+let reportFileCount = 1
+let issueGroups = new Map()
+let dependencyRequestId = 0
+let lastCompletedScore = null
+let lastScoreChange = null
+const aiRequestTimes = []
+const AI_CLIENT_LIMIT = 10
+const AI_CLIENT_WINDOW = 60_000
+const AI_SNIPPET_LENGTH = 300
+
+function cancelScan() {
+  if (scanFrame !== null) window.cancelAnimationFrame(scanFrame)
+  if (finishTimer !== null) window.clearTimeout(finishTimer)
+  scanFrame = null
+  finishTimer = null
+}
+
+function updateFindingHighlights() {
+  const visibleFile = fileName.textContent
+  const flaggedLines = new Set(findings
+    .filter((finding) => revealedFindingIds.has(finding.id) && finding.fileName === visibleFile)
+    .map((finding) => finding.line))
+  Array.from(lineHighlights.children).forEach((lineElement, index) => {
+    lineElement.classList.toggle('line-flagged', flaggedLines.has(index + 1))
+    lineElement.classList.toggle('line-focused', focusedLine === index + 1)
+  })
+}
+
+function apiErrorMessage(data, response, fallback) {
+  if (data && typeof data.error === 'string' && data.error) return data.error
+  if (response.status === 404) {
+    return 'This server check is not available. Deploy the site with Git or the Netlify CLI so the Netlify Functions go live. A zip upload does not deploy functions.'
+  }
+  return `${fallback} (${response.status}).`
+}
 
 function createElement(tag, className, text) {
   const element = document.createElement(tag)
@@ -153,12 +204,11 @@ function updateEditor() {
   lines.forEach((line, index) => {
     lineNumbers.append(createElement('span', '', String(index + 1).padStart(2, '0')))
     const lineElement = createElement('div', 'code-line')
-    if (focusedLine === index + 1) lineElement.classList.add('line-focused')
-    if (findings.some((finding) => finding.line === index + 1 && revealedFindingIds.has(finding.id))) lineElement.classList.add('line-flagged')
     lineElement.append(createElement('span', 'line-code', line || ' '))
     lineHighlights.append(lineElement)
   })
   lineCount.textContent = `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`
+  updateFindingHighlights()
   syncEditorScroll()
 }
 
@@ -173,9 +223,15 @@ function setInputMessage(message, type = '') {
 }
 
 function resetReport(message = 'Paste code or try the sample, then run a scan to see what deserves a closer look.') {
+  cancelScan()
+  dependencyRequestId += 1
   findings = []
   revealedFindingIds = new Set()
+  issueGroups = new Map()
+  reportFileCount = 1
+  lastScoreChange = null
   focusedLine = null
+  hideExtras()
   reportStatus.hidden = false
   reportStatus.className = 'report-status report-empty'
   reportSummary.hidden = true
@@ -188,19 +244,36 @@ function resetReport(message = 'Paste code or try the sample, then run a scan to
   updateEditor()
 }
 
-function scanCode(source) {
-  return source.split('\n').flatMap((line, lineIndex) => RULES.flatMap((rule) => rule.test(line) ? [{
-    id: `${rule.id}-${lineIndex + 1}`,
-    ruleId: rule.id,
-    line: lineIndex + 1,
-    source: line,
-  }] : []))
+function appendFinding(finding) {
+  if (revealedFindingIds.has(finding.id)) return false
+  revealedFindingIds.add(finding.id)
+  let container = issueList
+  if (reportFileCount > 1) {
+    let groupList = issueGroups.get(finding.fileName)
+    if (!groupList) {
+      const group = createElement('section', 'issue-group')
+      const heading = createElement('h3', 'issue-group-title', finding.fileName)
+      groupList = createElement('div', 'issue-group-list')
+      group.append(heading, groupList)
+      issueList.append(group)
+      issueGroups.set(finding.fileName, groupList)
+    }
+    container = groupList
+  }
+  container.append(renderIssue(finding))
+  return true
+}
+
+function revealUpTo(line) {
+  let added = false
+  findings.forEach((finding) => {
+    if (finding.line <= line && appendFinding(finding)) added = true
+  })
+  if (added) reportFooter.hidden = false
 }
 
 function calculateScore(issues) {
-  const weights = { danger: 20, warning: 10 }
-  const total = issues.reduce((score, finding) => score + weights[getRule(finding.ruleId).severity], 0)
-  return Math.max(0, 100 - total)
+  return scoreFindings(issues)
 }
 
 function renderStatus(complete = false) {
@@ -213,15 +286,21 @@ function renderStatus(complete = false) {
   stamp.className = `status-stamp ${visibleFindings.length ? 'hold-stamp' : complete ? 'clear-stamp' : 'empty-stamp'}`
   if (visibleFindings.length) {
     statusTitle.textContent = 'Hold'
-    statusDescription.textContent = `${visibleFindings.length} ${visibleFindings.length === 1 ? 'common issue needs' : 'common issues need'} your attention before publishing.`
+    const place = reportFileCount > 1 ? ` in ${reportFileCount} files` : ' before publishing'
+    statusDescription.textContent = `${visibleFindings.length} ${visibleFindings.length === 1 ? 'common issue needs' : 'common issues need'} your attention${place}.`
   } else if (complete) {
     statusTitle.textContent = 'No common issues found'
-    statusDescription.textContent = 'This code passed the five patterns in the LaunchCheck inspection list.'
+    statusDescription.textContent = reportFileCount > 1
+      ? `The files passed the checks in the LaunchCheck inspection list. Review every file before you publish.`
+      : 'This code passed the patterns in the LaunchCheck inspection list. This is not a security guarantee.'
   }
   reportSummary.hidden = !complete && !visibleFindings.length
   reportSummary.replaceChildren()
   if (complete || visibleFindings.length) {
     reportSummary.append(createElement('span', 'summary-count', `${visibleFindings.length} ${visibleFindings.length === 1 ? 'finding' : 'findings'}`))
+    if (complete && lastScoreChange) {
+      reportSummary.append(createElement('span', 'summary-change', `rescan score ${lastScoreChange.before} → ${lastScoreChange.after}`))
+    }
     reportSummary.append(createElement('span', 'summary-rule', complete ? 'inspection complete' : 'inspection in progress'))
   }
 }
@@ -234,6 +313,7 @@ function renderIssue(finding) {
   const issueButton = createElement('button', 'issue-jump', `Line ${finding.line}`)
   issueButton.type = 'button'
   issueButton.dataset.line = String(finding.line)
+  issueButton.dataset.file = finding.fileName
   issueButton.setAttribute('aria-label', `Jump to line ${finding.line}`)
   top.append(issueButton)
   const severity = createElement('span', 'severity-label', rule.severityLabel)
@@ -250,52 +330,242 @@ function renderIssue(finding) {
   copyIcon.setAttribute('aria-hidden', 'true')
   promptButton.prepend(copyIcon)
   actions.append(promptButton)
+  const explainButton = createElement('button', 'explain-button', 'Explain with AI')
+  explainButton.type = 'button'
+  explainButton.dataset.explainId = finding.id
+  explainButton.setAttribute('aria-label', `Explain the line ${finding.line} finding with AI`)
+  actions.append(explainButton)
   card.append(top, title, explanation, fix, actions)
   return card
 }
 
 function renderIssues() {
+  const visible = findings.filter((finding) => revealedFindingIds.has(finding.id))
+  revealedFindingIds = new Set()
   issueList.replaceChildren()
-  findings.filter((finding) => revealedFindingIds.has(finding.id)).forEach((finding) => issueList.append(renderIssue(finding)))
+  issueGroups = new Map()
+  visible.forEach((finding) => appendFinding(finding))
   reportFooter.hidden = !revealedFindingIds.size
 }
 
+function hideExtras() {
+  if (dependencyReport) {
+    dependencyReport.hidden = true
+    dependencyReport.replaceChildren()
+  }
+  if (scanDetails) {
+    scanDetails.hidden = true
+    scanDetails.replaceChildren()
+  }
+}
+
 function startScan() {
-  if (scanTimer) window.clearInterval(scanTimer)
-  if (finishTimer) window.clearTimeout(finishTimer)
-  finishTimer = null
-  if (!codeInput.value.trim()) {
-    setInputMessage('Add some code first. Nothing is sent or saved when you scan.', 'message-error')
+  cancelScan()
+  const hasRepoFiles = Boolean(currentFiles && currentFiles.length)
+  if (!hasRepoFiles && !codeInput.value.trim()) {
+    setInputMessage('Add some code first. The code scan runs in this browser and sends nothing.', 'message-error')
     codeInput.focus()
     return
   }
-  setInputMessage('Scanning each line in your browser…', 'message-active')
-  findings = scanCode(codeInput.value)
+  const filesForScan = hasRepoFiles ? currentFiles : [{ name: fileName.textContent, content: codeInput.value }]
+  reportFileCount = filesForScan.length
+  setInputMessage(reportFileCount > 1 ? `Scanning ${reportFileCount} files in your browser…` : 'Scanning each line in your browser…', 'message-active')
+  findings = scanFiles(filesForScan).flatMap((result) => result.findings)
   revealedFindingIds = new Set()
+  issueGroups = new Map()
   focusedLine = null
   renderStatus(false)
-  renderIssues()
+  issueList.replaceChildren()
+  reportFooter.hidden = true
+  updateFindingHighlights()
   editorShell.classList.add('is-scanning')
   scanButton.disabled = true
   scanLabel.textContent = 'Inspecting…'
-  const lineTotal = getLines().length
-  let currentLine = 0
-  scanTimer = window.setInterval(() => {
-    currentLine += 1
-    editorShell.style.setProperty('--scan-progress', `${(currentLine / lineTotal) * 100}%`)
-    findings.filter((finding) => finding.line === currentLine).forEach((finding) => revealedFindingIds.add(finding.id))
-    updateEditor()
+  const multiFile = reportFileCount > 1
+  const lineTotal = Math.max(1, getLines().length)
+  const total = findings.length
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+  const scheduleFinish = (delay) => {
+    finishTimer = window.setTimeout(() => {
+      finishTimer = null
+      finishScan()
+    }, delay)
+  }
+
+  if (reduceMotion) {
+    if (multiFile) findings.forEach((finding) => appendFinding(finding))
+    else revealUpTo(lineTotal)
+    if (revealedFindingIds.size) reportFooter.hidden = false
+    editorShell.style.setProperty('--scan-progress', '100%')
+    updateFindingHighlights()
     renderStatus(false)
-    renderIssues()
-    if (currentLine >= lineTotal) {
-      window.clearInterval(scanTimer)
-      scanTimer = null
-      finishTimer = window.setTimeout(() => {
-        finishTimer = null
-        finishScan()
-      }, 180)
+    scheduleFinish(0)
+  } else if (multiFile) {
+    // Reveal findings in small batches so large repos stay smooth.
+    const batchSize = total ? Math.max(1, Math.ceil(total / 20)) : 1
+    let shown = 0
+    if (!total) {
+      editorShell.style.setProperty('--scan-progress', '100%')
+      scheduleFinish(180)
+    } else {
+      const step = () => {
+        scanFrame = null
+        shown = Math.min(total, shown + batchSize)
+        editorShell.style.setProperty('--scan-progress', `${(shown / total) * 100}%`)
+        findings.slice(0, shown).forEach((finding) => appendFinding(finding))
+        if (revealedFindingIds.size) reportFooter.hidden = false
+        updateFindingHighlights()
+        renderStatus(false)
+        if (shown >= total) {
+          scheduleFinish(180)
+        } else {
+          scanFrame = window.requestAnimationFrame(step)
+        }
+      }
+      scanFrame = window.requestAnimationFrame(step)
     }
-  }, Math.max(18, Math.min(42, 1100 / lineTotal)))
+  } else {
+    const batchSize = Math.max(1, Math.ceil(lineTotal / 30))
+    let currentLine = 0
+    const step = () => {
+      scanFrame = null
+      currentLine = Math.min(lineTotal, currentLine + batchSize)
+      editorShell.style.setProperty('--scan-progress', `${(currentLine / lineTotal) * 100}%`)
+      revealUpTo(currentLine)
+      updateFindingHighlights()
+      renderStatus(false)
+      if (currentLine >= lineTotal) {
+        scheduleFinish(180)
+      } else {
+        scanFrame = window.requestAnimationFrame(step)
+      }
+    }
+    scanFrame = window.requestAnimationFrame(step)
+  }
+
+  runDependencyCheck(filesForScan)
+}
+
+function renderRepoDetails(repoData) {
+  scanDetails.hidden = false
+  scanDetails.replaceChildren()
+  const repoName = repoData.repo ? `${repoData.repo.owner}/${repoData.repo.name}` : 'the repository'
+  const branchText = repoData.repo && repoData.repo.branch ? ` (branch ${repoData.repo.branch})` : ''
+  scanDetails.append(createElement('p', 'scan-detail-note', `Loaded ${repoData.files.length} files from ${repoName}${branchText}.`))
+  if (repoData.truncated) {
+    scanDetails.append(createElement('p', 'scan-detail-note dependency-warning', 'GitHub returned a partial file list because the repository is very large.'))
+  }
+  if (repoData.skipped && repoData.skipped.length) {
+    const totalSkipped = repoData.skippedCount || repoData.skipped.length
+    const details = createElement('details', 'skipped-details')
+    details.append(createElement('summary', '', `Skipped ${totalSkipped} ${totalSkipped === 1 ? 'file' : 'files'}`))
+    const list = createElement('ul', 'skipped-list')
+    repoData.skipped.slice(0, 100).forEach((item) => {
+      list.append(createElement('li', '', `${item.path} — ${item.reason}`))
+    })
+    if (totalSkipped > repoData.skipped.length) {
+      list.append(createElement('li', '', `…and ${totalSkipped - repoData.skipped.length} more.`))
+    }
+    details.append(list)
+    scanDetails.append(details)
+  }
+}
+
+async function runDependencyCheck(files) {
+  const requestId = ++dependencyRequestId
+  const lockFile = (files || []).find((file) => /(^|\/)package-lock\.json$/.test(file.name))
+  dependencyReport.hidden = false
+  dependencyReport.replaceChildren()
+  if (!lockFile) {
+    dependencyReport.append(createElement('p', 'dependency-note', 'Dependency check skipped: no package-lock.json file was provided.'))
+    return
+  }
+  const parsed = parseLockfile(lockFile.content)
+  if (parsed.error) {
+    dependencyReport.append(createElement('p', 'dependency-note dependency-warning', `Dependency check skipped: ${parsed.error}`))
+    return
+  }
+  dependencyReport.append(createElement('p', 'dependency-note', `Checking ${parsed.packages.length} exact package versions against the OSV database…`))
+  try {
+    const response = await fetch('/api/osv', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ packages: parsed.packages }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(apiErrorMessage(data, response, 'The dependency check failed'))
+    if (requestId !== dependencyRequestId) return
+    renderDependencyReport(data.results || [])
+  } catch (error) {
+    if (requestId !== dependencyRequestId) return
+    const message = error instanceof Error && error.message ? error.message : 'The OSV service could not be reached.'
+    dependencyReport.replaceChildren(createElement('p', 'dependency-note dependency-warning', `Dependency check failed: ${message}`))
+  }
+}
+
+function renderDependencyReport(results) {
+  dependencyReport.replaceChildren()
+  const checked = results.length
+  const affected = results.filter((item) => item.issues && item.issues.length)
+  const summary = createElement('p', 'dependency-note', `Dependency check: ${checked} ${checked === 1 ? 'package' : 'packages'} checked, ${affected.length} with known issues.`)
+  dependencyReport.append(summary)
+  if (!affected.length) {
+    dependencyReport.append(createElement('p', 'dependency-note', 'OSV found no known vulnerabilities for these exact versions. New issues can be published at any time.'))
+    return
+  }
+  const list = createElement('ul', 'dependency-list')
+  affected.forEach((item) => {
+    item.issues.forEach((issue) => {
+      const entry = createElement('li', 'dependency-item')
+      entry.append(createElement('strong', '', `${item.package}@${item.version}`), document.createTextNode(` — ${issue.summary} (${issue.id})`))
+      entry.append(createElement('span', 'dependency-fixed', issue.fixed ? `Fixed in version ${issue.fixed}` : 'No fixed version listed by OSV'))
+      list.append(entry)
+    })
+  })
+  dependencyReport.append(list)
+}
+
+async function fetchRepo() {
+  const url = repoUrlInput.value.trim()
+  if (!url) {
+    setInputMessage('Paste a public GitHub repository URL first.', 'message-error')
+    repoUrlInput.focus()
+    return
+  }
+  cancelScan()
+  repoButton.disabled = true
+  repoButton.textContent = 'Fetching…'
+  setInputMessage('Fetching repository files from GitHub… This can take a moment.', 'message-active')
+  try {
+    const response = await fetch('/api/github', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(apiErrorMessage(data, response, 'The repository fetch failed'))
+    if (!Array.isArray(data.files) || !data.files.length) {
+      throw new Error('No scannable text files were found in that repository. Check the skipped files after a scan of another repo, or paste code instead.')
+    }
+    const files = data.files.map((file) => ({ name: file.path, content: file.content }))
+    currentFiles = files
+    lastCompletedScore = null
+    lastScoreChange = null
+    codeInput.value = files[0].content
+    fileName.textContent = files[0].path
+    resetReport('Repository files loaded. The scan runs automatically.')
+    updateEditor()
+    renderRepoDetails(data)
+    startScan()
+    setInputMessage(`Loaded ${files.length} ${files.length === 1 ? 'file' : 'files'} from GitHub. Scanning ${files.length === 1 ? 'the file' : 'the files'} in your browser…`, 'message-active')
+  } catch (error) {
+    const message = error instanceof Error && error.message ? error.message : 'Could not fetch that repository.'
+    setInputMessage(message, 'message-error')
+  } finally {
+    repoButton.disabled = false
+    repoButton.textContent = 'Fetch repo'
+  }
 }
 
 function finishScan() {
@@ -303,8 +573,12 @@ function finishScan() {
   scanButton.disabled = false
   scanLabel.textContent = 'Scan again'
   setInputMessage(findings.length ? 'Inspection complete. Review the marked lines below.' : 'Inspection complete. No matching patterns found.', findings.length ? 'message-warning' : 'message-success')
+  const newScore = calculateScore(findings)
+  lastScoreChange = lastCompletedScore !== null ? { before: lastCompletedScore, after: newScore } : null
+  lastCompletedScore = newScore
   renderStatus(true)
   renderIssues()
+  updateFindingHighlights()
 }
 
 function jumpToLine(line) {
@@ -347,24 +621,36 @@ async function copyPrompt(button, finding) {
 
 function showFile(file) {
   if (!file) return
+  currentFiles = null
+  lastCompletedScore = null
   if (file.size > 250000) {
-    setInputMessage('That file is over 250 KB. Paste a smaller section to keep this scan quick and private.', 'message-error')
+    setInputMessage('That file is over 250 KB. Paste a smaller section to keep the scan quick.', 'message-error')
     return
   }
   const reader = new FileReader()
   reader.addEventListener('load', () => {
     codeInput.value = String(reader.result || '')
     fileName.textContent = file.name
-    resetReport('File loaded locally. Run a scan when you are ready.')
+    resetReport('File loaded in this browser. Run a scan when you are ready.')
     updateEditor()
-    setInputMessage('File loaded locally. It has not been uploaded.', 'message-success')
+    setInputMessage('File loaded in this browser. Its content is not uploaded.', 'message-success')
   })
   reader.addEventListener('error', () => setInputMessage('That file could not be read. Try pasting the code instead.', 'message-error'))
   reader.readAsText(file)
 }
 
+const DEPENDENCY_CHECK = {
+  id: 'dependencies',
+  shortLabel: 'Dependencies',
+  title: 'Known vulnerable dependencies',
+  description: 'Exact versions from package-lock.json are checked against the OSV database. This check runs only when a package-lock.json file is present.',
+  severity: 'warning',
+  severityLabel: 'Review needed',
+  fix: 'Update the package to the fixed version shown in the report, or remove it if you no longer need it.',
+}
+
 function renderRules() {
-  RULES.forEach((rule, index) => {
+  ;[...RULES, DEPENDENCY_CHECK].forEach((rule, index) => {
     const item = createElement('details', 'rule-item')
     const summary = createElement('summary')
     const number = createElement('span', 'rule-number', String(index + 1).padStart(2, '0'))
@@ -381,10 +667,8 @@ function renderRules() {
 }
 
 codeInput.addEventListener('input', () => {
-  if (scanTimer) window.clearInterval(scanTimer)
-  if (finishTimer) window.clearTimeout(finishTimer)
-  scanTimer = null
-  finishTimer = null
+  cancelScan()
+  currentFiles = null
   scanButton.disabled = false
   scanLabel.textContent = 'Scan code'
   editorShell.classList.remove('is-scanning')
@@ -395,10 +679,9 @@ codeInput.addEventListener('input', () => {
 codeInput.addEventListener('scroll', syncEditorScroll)
 scanButton.addEventListener('click', startScan)
 clearButton.addEventListener('click', () => {
-  if (scanTimer) window.clearInterval(scanTimer)
-  if (finishTimer) window.clearTimeout(finishTimer)
-  scanTimer = null
-  finishTimer = null
+  cancelScan()
+  currentFiles = null
+  lastCompletedScore = null
   scanButton.disabled = false
   scanLabel.textContent = 'Scan code'
   codeInput.value = ''
@@ -408,6 +691,8 @@ clearButton.addEventListener('click', () => {
   codeInput.focus()
 })
 sampleButton.addEventListener('click', () => {
+  currentFiles = null
+  lastCompletedScore = null
   codeInput.value = SAMPLE_CODE
   fileName.textContent = 'sample-dashboard.js'
   resetReport('Sample loaded. Run the scan to see five intentionally fake findings.')
@@ -428,18 +713,108 @@ editorShell.addEventListener('drop', (event) => {
 })
 document.addEventListener('click', (event) => {
   const issueButton = event.target.closest('.issue-jump')
-  if (issueButton) jumpToLine(Number(issueButton.dataset.line))
+  if (issueButton) {
+    const file = issueButton.dataset.file
+    if (file && currentFiles && file !== fileName.textContent) {
+      const target = currentFiles.find((item) => item.name === file)
+      if (target) {
+        codeInput.value = target.content
+        fileName.textContent = target.name
+        updateEditor()
+      }
+    }
+    jumpToLine(Number(issueButton.dataset.line))
+    updateFindingHighlights()
+  }
   const promptButton = event.target.closest('.prompt-button')
   if (promptButton) {
     const finding = findings.find((item) => item.id === promptButton.dataset.promptId)
     if (finding) copyPrompt(promptButton, finding)
   }
+  const explainButton = event.target.closest('.explain-button')
+  if (explainButton) {
+    const finding = findings.find((item) => item.id === explainButton.dataset.explainId)
+    if (finding) explainWithAi(explainButton, finding)
+  }
 })
 
-document.querySelector('.drop-zone').addEventListener('keydown', (event) => {
+function canAskAi() {
+  const now = Date.now()
+  while (aiRequestTimes.length && now - aiRequestTimes[0] > AI_CLIENT_WINDOW) aiRequestTimes.shift()
+  return aiRequestTimes.length < AI_CLIENT_LIMIT
+}
+
+async function explainWithAi(button, finding) {
+  const card = button.closest('.issue-card')
+  if (!card || button.disabled) return
+  let output = card.querySelector('.issue-ai')
+  if (!output) {
+    output = createElement('p', 'issue-ai')
+    output.setAttribute('role', 'status')
+    output.hidden = true
+    card.append(output)
+  }
+  if (!canAskAi()) {
+    output.className = 'issue-ai is-error'
+    output.hidden = false
+    output.textContent = 'AI explanations are paused for a moment. The built-in explanation above still applies. Try again in a minute.'
+    return
+  }
+  aiRequestTimes.push(Date.now())
+  // Send only a short, masked snippet. The server masks it again before use.
+  const snippet = maskSecrets(finding.source || '').slice(0, AI_SNIPPET_LENGTH)
+  const originalLabel = button.textContent
+  button.disabled = true
+  button.textContent = 'Asking AI…'
+  output.hidden = true
+  output.textContent = ''
+  try {
+    const response = await fetch('/api/explain', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ruleId: finding.ruleId, snippet }),
+    })
+    const data = await response.json().catch(() => ({}))
+    if (!response.ok) throw new Error(apiErrorMessage(data, response, 'The AI request failed'))
+    const explanation = typeof data.explanation === 'string' ? data.explanation.trim() : ''
+    if (!explanation) throw new Error('The AI service returned an empty answer.')
+    output.className = 'issue-ai'
+    output.hidden = false
+    output.textContent = `AI explanation: ${explanation}`
+  } catch (error) {
+    const message = error instanceof Error && error.message ? error.message : 'The AI service could not be reached.'
+    output.className = 'issue-ai is-error'
+    output.hidden = false
+    output.textContent = `${message} The built-in explanation above still applies.`
+  } finally {
+    button.disabled = false
+    button.textContent = originalLabel
+  }
+}
+
+const dropZone = document.querySelector('.drop-zone')
+dropZone.addEventListener('dragover', (event) => {
+  event.preventDefault()
+  dropZone.classList.add('is-dragging')
+})
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('is-dragging'))
+dropZone.addEventListener('drop', (event) => {
+  event.preventDefault()
+  event.stopPropagation()
+  dropZone.classList.remove('is-dragging')
+  showFile(event.dataTransfer.files[0])
+})
+dropZone.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
     fileInput.click()
+  }
+})
+repoButton.addEventListener('click', fetchRepo)
+repoUrlInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault()
+    fetchRepo()
   }
 })
 
