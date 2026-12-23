@@ -7,6 +7,8 @@ const MAX_SNIPPET_CHARS = 400
 const MAX_ANSWER_CHARS = 1200
 const RATE_LIMIT = 10
 const RATE_WINDOW_MS = 60_000
+const REQUEST_TIMEOUT_MS = 30_000
+const BUSY_PAUSE_MS = 1_500
 const rateBuckets = new Map()
 
 export function resetRateLimits() {
@@ -120,46 +122,64 @@ export default async function handler(request) {
   const prompt = buildPrompt(prepared.rule, prepared.snippet)
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 270_000)
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: prompt.system }] },
-        contents: [{ role: 'user', parts: [{ text: prompt.user }] }],
-        generationConfig: { temperature: 0.2, maxOutputTokens: 220 },
-      }),
-      signal: controller.signal,
-    })
-    if (response.status === 429) {
+  const requestBody = JSON.stringify({
+    systemInstruction: { parts: [{ text: prompt.system }] },
+    contents: [{ role: 'user', parts: [{ text: prompt.user }] }],
+    generationConfig: { temperature: 0.2, maxOutputTokens: 220 },
+  })
+  // Gemini often returns 503 when the free tier is busy. Wait a moment and try once more.
+  const maxAttempts = 2
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+    let busyStatus = 0
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: requestBody,
+        signal: controller.signal,
+      })
+      if (response.status === 429 || response.status === 503) {
+        busyStatus = response.status
+      } else if (!response.ok) {
+        const detail = await response.text().catch(() => '')
+        console.error(`Gemini request failed: status=${response.status} model=${model} body=${detail.slice(0, 300)}`)
+        const keyProblem = /API key not valid|API_KEY_INVALID|permission/i.test(detail)
+        const modelProblem = /no longer available|not found for API version|not supported|unknown model/i.test(detail)
+        let reason = 'Try again shortly.'
+        if (keyProblem) {
+          reason = 'Check that AI_API_KEY is valid and set in your host settings.'
+        } else if (response.status === 404 || modelProblem) {
+          reason = `The model "${model}" is not available. Set AI_MODEL to a current Gemini model such as ${DEFAULT_MODEL}, then redeploy.`
+        } else if (response.status === 401 || response.status === 403) {
+          reason = 'Check that AI_API_KEY is valid and set in your host settings.'
+        } else if (response.status === 400) {
+          reason = `Check the AI_MODEL value ("${model}") and that the key can use it.`
+        }
+        return json({ error: `The AI service returned an error (${response.status}). ${reason}` }, 502)
+      } else {
+        const data = await response.json()
+        const explanation = extractGeminiText(data)
+        if (!explanation) return json({ error: 'The AI service returned an empty answer.' }, 502)
+        return json({ explanation, model })
+      }
+    } catch {
+      return json({ error: 'The AI service did not answer in time.' }, 504)
+    } finally {
+      clearTimeout(timer)
+    }
+    if (attempt < maxAttempts && busyStatus) {
+      await new Promise((resolve) => setTimeout(resolve, BUSY_PAUSE_MS))
+      continue
+    }
+    if (busyStatus === 429) {
       return json({ error: 'The AI service is busy right now. Try again shortly.' }, 429)
     }
-    if (!response.ok) {
-      const detail = await response.text().catch(() => '')
-      console.error(`Gemini request failed: status=${response.status} model=${model} body=${detail.slice(0, 300)}`)
-      const keyProblem = /API key not valid|API_KEY_INVALID|permission/i.test(detail)
-      const modelProblem = /no longer available|not found for API version|not supported|unknown model/i.test(detail)
-      let reason = 'Try again shortly.'
-      if (keyProblem) {
-        reason = 'Check that AI_API_KEY is valid and set in your host settings.'
-      } else if (response.status === 404 || modelProblem) {
-        reason = `The model "${model}" is not available. Set AI_MODEL to a current Gemini model such as ${DEFAULT_MODEL}, then redeploy.`
-      } else if (response.status === 401 || response.status === 403) {
-        reason = 'Check that AI_API_KEY is valid and set in your host settings.'
-      } else if (response.status === 400) {
-        reason = `Check the AI_MODEL value ("${model}") and that the key can use it.`
-      }
-      return json({ error: `The AI service returned an error (${response.status}). ${reason}` }, 502)
+    if (busyStatus === 503) {
+      return json({ error: 'Google\'s AI service is overloaded right now. Try again in a few minutes, or set AI_MODEL to a different Gemini model and redeploy.' }, 503)
     }
-    const data = await response.json()
-    const explanation = extractGeminiText(data)
-    if (!explanation) return json({ error: 'The AI service returned an empty answer.' }, 502)
-    return json({ explanation, model })
-  } catch {
-    return json({ error: 'The AI service did not answer in time.' }, 504)
-  } finally {
-    clearTimeout(timer)
+    break
   }
+  return json({ error: 'The AI service did not answer. Try again shortly.' }, 502)
 }

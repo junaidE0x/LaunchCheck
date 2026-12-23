@@ -6,7 +6,7 @@
   "fluid": true,
   "functions": {
     "api/*.js": {
-      "maxDuration": 300
+      "maxDuration": 75
     }
   }
 }

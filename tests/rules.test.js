@@ -33,6 +33,24 @@ test('labels without a quoted value are ignored', () => {
   ].forEach((line) => assert.equal(rule.test(line), false, line))
 })
 
+test('password words in labels and ternaries are not flagged as secrets', () => {
+  const rule = getRule('hardcoded-secret')
+  ;[
+    "aria-label={show ? 'Hide password' : 'Show password'}",
+    "const label = show ? 'Hide password' : 'Show password'",
+    "type={show ? 'password' : 'text'}",
+    'const hint = "Enter password: ****";',
+  ].forEach((line) => assert.equal(rule.test(line), false, line))
+
+  ;[
+    '{"password": "hunter2abc"}',
+    "const opts = { password: 'hunter2abc' };",
+  ].forEach((line) => assert.equal(rule.test(line), true, line))
+
+  const label = "aria-label={show ? 'Hide password' : 'Show password'}"
+  assert.equal(maskSecrets(label), label)
+})
+
 test('maskSecrets uses the shared pattern and hides the value', () => {
   assert.equal(
     maskSecrets('const API_KEY = "sk-test-7f91b2c4d5e6f7g8";'),

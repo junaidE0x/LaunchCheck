@@ -15,10 +15,60 @@ const KEY_FORMATS = [
 ]
 const BEARER_PATTERN = /\b(Bearer)\s+[A-Za-z0-9._~+/=-]{8,}/gi
 
+const SECRET_WORD = /^[\w-]*(?:api[_-]?key|secret|password|passwd|token|private[_-]?key)$/i
+
+// True when the keyword is a real label, not words inside a quoted sentence.
+// Example false alarm: show ? 'Hide password' : 'Show password'
+function isRealSecretLabel(text, start) {
+  const lineStart = text.lastIndexOf('\n', start - 1) + 1
+  let quote = null
+  let open = -1
+  for (let i = lineStart; i < start; i += 1) {
+    const ch = text[i]
+    if (quote) {
+      if (ch === '\\') {
+        i += 1
+        continue
+      }
+      if (ch === quote) {
+        quote = null
+        open = -1
+      }
+    } else if (ch === '"' || ch === "'" || ch === '`') {
+      quote = ch
+      open = i
+    }
+  }
+  if (!quote) return true
+  // A quoted word after "?" is a text choice such as show ? 'password' : 'text'.
+  let before = open - 1
+  while (before >= 0 && /\s/.test(text[before])) before -= 1
+  if (before >= 0 && text[before] === '?') return false
+  const close = text.indexOf(quote, start)
+  if (close === -1) return true
+  return SECRET_WORD.test(text.slice(open + 1, close).trim())
+}
+
+// Runs the replacer only on matches that look like a real label and value.
+function replaceLabeledSecrets(text, replacer) {
+  return text.replace(new RegExp(SECRET_PATTERN.source, 'gi'), (match, label, quote, value, offset, whole) => (
+    isRealSecretLabel(whole, offset) ? replacer(match, label, quote) : match
+  ))
+}
+
+export function hasHardcodedSecret(text) {
+  let found = false
+  replaceLabeledSecrets(String(text ?? ''), () => {
+    found = true
+    return ''
+  })
+  return found
+}
+
 export function maskSecrets(text) {
   let masked = String(text ?? '')
   // Label-based secrets such as API_KEY = "..." or "password": "..."
-  masked = masked.replace(new RegExp(SECRET_PATTERN.source, 'gi'), `$1${MASK}$2`)
+  masked = replaceLabeledSecrets(masked, (match, label, quote) => `${label}${MASK}${quote}`)
   // Bearer tokens: keep the word "Bearer", hide the token.
   masked = masked.replace(BEARER_PATTERN, `$1 ${MASK}`)
   // Well-known key formats.
@@ -131,7 +181,7 @@ export const RULES = [
     severityLabel: 'High risk',
     fix: 'Move the value to a protected environment variable or your hosting provider’s secret manager.',
     test(line) {
-      return SECRET_PATTERN.test(stripComments(line))
+      return hasHardcodedSecret(stripComments(line))
     },
   },
   {
