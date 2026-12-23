@@ -121,7 +121,7 @@ export default async function handler(request) {
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 45_000)
+  const timer = setTimeout(() => controller.abort(), 270_000)
   try {
     const response = await fetch(url, {
       method: 'POST',
