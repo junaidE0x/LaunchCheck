@@ -160,7 +160,7 @@ export default async function handler(request) {
     const treeResponse = await fetchWithTimeout(
       `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
       { headers },
-      20_000,
+      45_000,
     )
     if (treeResponse.status === 403 || treeResponse.status === 429) {
       return json({ error: 'GitHub rate limit reached. Wait a few minutes and try again.' }, 429)
