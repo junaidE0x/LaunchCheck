@@ -2,7 +2,7 @@
 // Limits keep the scan fast and the function well inside Netlify's limits.
 
 export const LIMITS = {
-  maxFiles: 80,
+  maxFiles: 100,
   maxFileBytes: 100_000,
   maxTotalBytes: 2_000_000,
 }
