@@ -2,7 +2,7 @@
 // Limits keep the scan fast and the function well inside Netlify's limits.
 
 export const LIMITS = {
-  maxFiles: 100,
+  maxFiles: 80,
   maxFileBytes: 100_000,
   maxTotalBytes: 2_000_000,
 }
@@ -160,7 +160,7 @@ export default async function handler(request) {
     const treeResponse = await fetchWithTimeout(
       `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`,
       { headers },
-      45_000,
+      20_000,
     )
     if (treeResponse.status === 403 || treeResponse.status === 429) {
       return json({ error: 'GitHub rate limit reached. Wait a few minutes and try again.' }, 429)

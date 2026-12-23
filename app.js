@@ -69,7 +69,7 @@ app.innerHTML = `
             <div class="scan-beam" aria-hidden="true"></div>
             <div class="line-highlights" id="line-highlights" aria-hidden="true"></div>
             <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
-            <textarea id="code-input" class="code-input" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code to inspect" placeholder="Paste your JavaScript here to begin..."></textarea>
+            <textarea id="code-input" class="code-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code to inspect" placeholder="Paste your JavaScript here to begin..."></textarea>
             <div class="editor-footer"><span id="line-count">0 lines</span><span>JavaScript / plain text</span></div>
           </div>
           <div class="editor-actions">
@@ -214,8 +214,7 @@ function updateEditor() {
 
 function syncEditorScroll() {
   lineNumbers.style.transform = `translateY(-${codeInput.scrollTop}px)`
-  lineHighlights.style.transform =
-    `translate(${-codeInput.scrollLeft}px, -${codeInput.scrollTop}px)`
+  lineHighlights.style.transform = `translateY(-${codeInput.scrollTop}px)`
 }
 
 function setInputMessage(message, type = '') {
