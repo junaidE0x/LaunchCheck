@@ -90,7 +90,7 @@ Set these in Netlify (Site configuration → Environment variables) or Vercel (*
 | Name | Required | Purpose |
 | --- | --- | --- |
 | `AI_API_KEY` | For AI explanations | Gemini API key. Without it, "Explain with AI" shows a clear error and the built-in explanation stays. |
-| `AI_MODEL` | No | Gemini model name. Defaults to `gemini-2.0-flash`. |
+| `AI_MODEL` | No | Gemini model name. Defaults to `gemini-3.8-flash`. Google shuts models down over time; if AI errors mention the model, set a current model from Google AI Studio. |
 | `GITHUB_TOKEN` | No | A GitHub token raises the GitHub API rate limit for repo fetches. Public repos work without it. |
 
 `.env` is listed in `.gitignore`.
@@ -110,6 +110,7 @@ Set these in Netlify (Site configuration → Environment variables) or Vercel (*
 - Acorn parses JavaScript. Files that do not parse (for example TypeScript with type syntax or JSX) use pattern rules for `innerHTML` instead.
 - The rate limit for AI explanations is kept in function memory. It is best-effort and resets when the function restarts.
 - AI answers can be wrong. The built-in explanation is always shown and is not replaced.
+- `AI_MODEL` must be a model your Gemini key can use. If Google shuts a model down, the AI error names the problem and the server log shows the upstream status and body.
 - The editor and report are designed for quick checks of small to medium files. Very large files may be skipped by the repo fetch.
 
 ## Project layout

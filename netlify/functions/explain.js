@@ -2,7 +2,7 @@
 // Keys and model come from environment variables and never reach the browser.
 import { RULES, maskSecrets } from '../../rules.js'
 
-const DEFAULT_MODEL = 'gemini-2.0-flash'
+const DEFAULT_MODEL = 'gemini-3.8-flash'
 const MAX_SNIPPET_CHARS = 400
 const MAX_ANSWER_CHARS = 1200
 const RATE_LIMIT = 10
@@ -137,7 +137,21 @@ export default async function handler(request) {
       return json({ error: 'The AI service is busy right now. Try again shortly.' }, 429)
     }
     if (!response.ok) {
-      return json({ error: 'The AI service did not answer correctly.' }, 502)
+      const detail = await response.text().catch(() => '')
+      console.error(`Gemini request failed: status=${response.status} model=${model} body=${detail.slice(0, 300)}`)
+      const keyProblem = /API key not valid|API_KEY_INVALID|permission/i.test(detail)
+      const modelProblem = /no longer available|not found for API version|not supported|unknown model/i.test(detail)
+      let reason = 'Try again shortly.'
+      if (keyProblem) {
+        reason = 'Check that AI_API_KEY is valid and set in your host settings.'
+      } else if (response.status === 404 || modelProblem) {
+        reason = `The model "${model}" is not available. Set AI_MODEL to a current Gemini model such as ${DEFAULT_MODEL}, then redeploy.`
+      } else if (response.status === 401 || response.status === 403) {
+        reason = 'Check that AI_API_KEY is valid and set in your host settings.'
+      } else if (response.status === 400) {
+        reason = `Check the AI_MODEL value ("${model}") and that the key can use it.`
+      }
+      return json({ error: `The AI service returned an error (${response.status}). ${reason}` }, 502)
     }
     const data = await response.json()
     const explanation = extractGeminiText(data)
