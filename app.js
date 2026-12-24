@@ -9,47 +9,45 @@ app.innerHTML = `
   <header class="site-header">
     <a class="brand" href="#top" aria-label="LaunchCheck home">
       <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-      <span class="brand-word">LaunchCheck</span>
+      <span>Launch<span>Check</span></span>
     </a>
     <nav class="main-nav" aria-label="Main navigation">
       <a href="#how-it-works">How it works</a>
       <a href="#what-we-check">What we check</a>
     </nav>
-    <div class="header-meta"><span class="online-dot"></span> Scans run in your browser</div>
+    <div class="header-meta"><span class="online-dot"></span> Scan runs in your browser</div>
   </header>
 
   <main id="top">
     <section class="hero wrap" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <h1 id="hero-title">Check your code <span class="hero-line">before the world does.</span></h1>
-        <div class="hero-bottom">
-          <p class="hero-intro">A quick second pair of eyes for code built with AI. Find the common security mistakes that are easy to miss before they meet real users.</p>
-          <p class="hero-proof">
-            <span class="proof-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M10 2.5 16.5 5v4.3c0 3.8-2.6 6.8-6.5 8.2-3.9-1.4-6.5-4.4-6.5-8.2V5L10 2.5Z" stroke="currentColor" stroke-width="1.5"/><path d="m7.1 10 1.9 1.9 3.9-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-            <span><strong>Code scans stay on your device.</strong> Your code is not uploaded. Only a GitHub URL, dependency versions, or a masked snippet go to our server, and only when you ask for that check.</span>
-          </p>
+        <p class="eyebrow"><span class="eyebrow-line"></span> Pre-launch inspection desk</p>
+        <h1 id="hero-title">Check your code<br /><em>before the world does.</em></h1>
+        <p class="hero-intro">A quick second pair of eyes for code built with AI. Find the common security mistakes that are easy to miss before they meet real users.</p>
+        <div class="hero-proof">
+          <span class="proof-icon" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M10 2.5 16.5 5v4.3c0 3.8-2.6 6.8-6.5 8.2-3.9-1.4-6.5-4.4-6.5-8.2V5L10 2.5Z" stroke="currentColor" stroke-width="1.5"/><path d="m7.1 10 1.9 1.9 3.9-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <span><strong>Code scans stay on your device.</strong> Your code is not uploaded. Only a GitHub URL, dependency versions, or a masked snippet go to our server, and only when you ask for that check.</span>
         </div>
       </div>
-      <aside class="data-docket" aria-label="What leaves your browser">
-        <p class="docket-title">What leaves your browser</p>
-        <dl class="docket-list">
-          <div><dt>Code and file scans</dt><dd>Nothing. They run in this browser.</dd></div>
-          <div><dt>Public GitHub repo</dt><dd>The repo URL goes to our server, which asks GitHub for the files.</dd></div>
-          <div><dt>Dependency check</dt><dd>Only package names and versions go to the OSV database, through our server.</dd></div>
-          <div><dt>Explain with AI</dt><dd>One short line with secrets masked, plus the rule name, goes to Google Gemini.</dd></div>
-        </dl>
-      </aside>
+      <div class="hero-side-note" aria-label="Scan summary">
+        <span class="note-number">06</span>
+        <span class="note-rule"></span>
+        <span>common<br />checks</span>
+      </div>
     </section>
 
     <section class="workspace wrap" aria-label="LaunchCheck scanner">
       <div class="workspace-topline">
-        <h2 class="workspace-title">Run a check</h2>
-        <p class="workspace-status" id="privacy-status"><svg class="lock-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="2" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7V5.5a2.5 2.5 0 0 1 5 0V7" stroke="currentColor" stroke-width="1.4"/></svg> Code scans stay in this browser</p>
+        <div class="section-kicker"><span class="kicker-dot"></span> Inspection workspace</div>
+        <div class="workspace-status" id="privacy-status"><span class="lock-icon" aria-hidden="true">▣</span> code scan stays in this browser</div>
       </div>
       <div class="workspace-grid">
         <section class="panel editor-panel" aria-labelledby="editor-title">
           <div class="panel-heading">
-            <h2 id="editor-title">Your code</h2>
+            <div>
+              <p class="panel-label">01 / Input</p>
+              <h2 id="editor-title">Your code</h2>
+            </div>
             <span class="file-chip" id="file-name">untitled.js</span>
           </div>
           <div class="editor-toolbar">
@@ -58,7 +56,7 @@ app.innerHTML = `
               <span>Drop a file or <strong>browse</strong></span>
               <input id="file-input" type="file" accept=".js,.jsx,.ts,.tsx,.html,.css,.json,.txt" />
             </label>
-            <button class="text-button" id="sample-button" type="button">Try sample code</button>
+            <button class="text-button" id="sample-button" type="button">Try sample code <span aria-hidden="true">↗</span></button>
           </div>
           <div class="repo-row">
             <label class="repo-label" for="repo-url">Scan a public GitHub repo</label>
@@ -71,19 +69,22 @@ app.innerHTML = `
             <div class="scan-beam" aria-hidden="true"></div>
             <div class="line-highlights" id="line-highlights" aria-hidden="true"></div>
             <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
-            <textarea id="code-input" class="code-input" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code to inspect" placeholder="Paste your JavaScript here to begin..."></textarea>
+            <textarea id="code-input" class="code-input" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code to inspect" placeholder="Paste your JavaScript here to begin..."></textarea>
             <div class="editor-footer"><span id="line-count">0 lines</span><span>JavaScript / plain text</span></div>
           </div>
           <div class="editor-actions">
             <button class="secondary-button" id="clear-button" type="button">Clear</button>
-            <button class="primary-button scan-button" id="scan-button" type="button"><span class="scan-button-icon" aria-hidden="true"></span><span id="scan-label">Scan code</span></button>
+            <button class="primary-button scan-button" id="scan-button" type="button"><span class="scan-button-icon" aria-hidden="true"></span><span id="scan-label">Scan code</span><span class="button-arrow" aria-hidden="true">→</span></button>
           </div>
           <p class="input-message" id="input-message" role="status" aria-live="polite"></p>
         </section>
 
         <section class="panel report-panel" aria-labelledby="report-title" aria-live="polite">
           <div class="panel-heading report-heading">
-            <h2 id="report-title">Inspection report</h2>
+            <div>
+              <p class="panel-label">02 / Findings</p>
+              <h2 id="report-title">Inspection report</h2>
+            </div>
             <span class="score-badge" id="score-badge">— / 100</span>
           </div>
           <div class="report-status report-empty" id="report-status">
@@ -101,7 +102,7 @@ app.innerHTML = `
     </section>
 
     <section class="how-section wrap" id="how-it-works" aria-labelledby="how-title">
-      <div class="section-intro"><h2 id="how-title">From first draft to ready enough.</h2><p class="section-note">Three short steps. No account and no setup.</p></div>
+      <div class="section-intro"><p class="eyebrow"><span class="eyebrow-line"></span> A calmer way to check</p><h2 id="how-title">From first draft<br /><em>to ready enough.</em></h2></div>
       <div class="steps-grid">
         <article class="step-card"><span class="step-number">01</span><div class="step-icon icon-paste" aria-hidden="true"><span></span><span></span><span></span></div><h3>Paste</h3><p>Paste code, drop a file, or enter a public GitHub repo URL. No account is needed.</p></article>
         <article class="step-card"><span class="step-number">02</span><div class="step-icon icon-scan" aria-hidden="true"><span></span><span></span><span></span></div><h3>Scan</h3><p>Watch the beam trace the code for common risk patterns. With a lock file, exact package versions are also checked against OSV.</p></article>
@@ -110,12 +111,12 @@ app.innerHTML = `
     </section>
 
     <section class="checks-section wrap" id="what-we-check" aria-labelledby="checks-title">
-      <div class="checks-header"><h2 id="checks-title">What we check.</h2><p>Focused on the mistakes that show up most often in fast, AI-assisted builds.</p></div>
+      <div class="checks-header"><div><p class="eyebrow"><span class="eyebrow-line"></span> The inspection list</p><h2 id="checks-title">What we check.</h2></div><p>Focused on the mistakes that show up most often in fast, AI-assisted builds.</p></div>
       <div class="rules-list" id="rules-list"></div>
     </section>
   </main>
 
-  <footer class="site-footer wrap"><a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="brand-word">LaunchCheck</span></a><p>Common checks only. No tool can guarantee security.</p><span class="footer-year">2026</span></footer>
+  <footer class="site-footer wrap"><a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span>Launch<span>Check</span></span></a><p>Common checks only. No tool can guarantee security.</p><span class="footer-year">LC / 2026</span></footer>
 `
 
 const codeInput = document.querySelector('#code-input')
@@ -213,7 +214,8 @@ function updateEditor() {
 
 function syncEditorScroll() {
   lineNumbers.style.transform = `translateY(-${codeInput.scrollTop}px)`
-  lineHighlights.style.transform = `translateY(-${codeInput.scrollTop}px)`
+  lineHighlights.style.transform =
+    `translate(${-codeInput.scrollLeft}px, -${codeInput.scrollTop}px)`
 }
 
 function setInputMessage(message, type = '') {
@@ -325,6 +327,9 @@ function renderIssue(finding) {
   const promptButton = createElement('button', 'prompt-button', 'Copy fix prompt')
   promptButton.type = 'button'
   promptButton.dataset.promptId = finding.id
+  const copyIcon = createElement('span', 'copy-icon', '▣')
+  copyIcon.setAttribute('aria-hidden', 'true')
+  promptButton.prepend(copyIcon)
   actions.append(promptButton)
   const explainButton = createElement('button', 'explain-button', 'Explain with AI')
   explainButton.type = 'button'
@@ -610,8 +615,9 @@ async function copyPrompt(button, finding) {
     document.execCommand('copy')
     fallback.remove()
   }
-  button.textContent = 'Copied'
-  window.setTimeout(() => { button.textContent = 'Copy fix prompt' }, 1800)
+  const original = button.lastChild
+  button.lastChild.textContent = ' Copied'
+  window.setTimeout(() => { original.textContent = ' Copy fix prompt' }, 1800)
 }
 
 function showFile(file) {
