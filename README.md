@@ -97,7 +97,7 @@ Set these in Netlify (Site configuration → Environment variables) or Vercel (*
 
 ## Limits
 
-- **Repo fetch:** up to 80 files, 100 KB per file, and 2 MB in total. It skips `node_modules`, build folders, hidden files, binaries, media, and file types that are not scanned. Skipped files are listed in the report.
+- **Repo fetch:** up to 100 files, 100 KB per file, and 2 MB in total. It skips `node_modules`, build folders, hidden files, binaries, media, and file types that are not scanned. Skipped files are listed in the report.
 - **Dependency check:** up to 300 packages per check. Only exact versions from `package-lock.json` are checked. Other lock files are not read.
 - **AI explanations:** 10 requests per minute per visitor (server) and 10 per minute in the browser. Each snippet is capped at 400 characters on the server. Answers are shown as plain text.
 - **GitHub and OSV:** if either service is slow or down, the page shows an error and keeps the rest of the report.
